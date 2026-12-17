@@ -1,62 +1,45 @@
 
 import sys
+import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 
 from lexer import Lexer, LexerError
 from tokens import TokenType
 
 
-# Pengujian 1: Program DSL valid
-source = '''POLICY "StrongPassword"
+class TestLexer(unittest.TestCase):
+
+    def test_valid_dsl(self):
+        source = '''POLICY "StrongPassword"
 MIN_LENGTH 8
 MAX_LENGTH 20
 REQUIRE UPPERCASE
 END
 '''
+        tokens = Lexer(source).tokenize()
 
-lexer = Lexer(source)
-tokens = lexer.tokenize()
+        self.assertEqual(tokens[0].type, TokenType.KEYWORD)
+        self.assertEqual(tokens[0].value, "POLICY")
+        self.assertEqual(tokens[-1].type, TokenType.EOF)
 
-print("=== PENGUJIAN 1: DSL VALID ===")
-
-for token in tokens:
-    print(token)
-
-# Pastikan token pertama dan terakhir benar
-assert tokens[0].type == TokenType.KEYWORD
-assert tokens[0].value == "POLICY"
-
-assert tokens[-1].type == TokenType.EOF
-
-print("Pengujian 1 berhasil!")
-
-
-# Pengujian 2: Komentar diabaikan
-source_comment = '''# Ini komentar
+    def test_comments_are_ignored(self):
+        source = '''# Ini komentar
 POLICY "Test"
 END
 '''
+        tokens = Lexer(source).tokenize()
 
-tokens_comment = Lexer(source_comment).tokenize()
+        self.assertTrue(
+            all(token.value != "# Ini komentar" for token in tokens)
+        )
 
-assert all(token.value != "# Ini komentar" for token in tokens_comment)
+    def test_unknown_keyword(self):
+        with self.assertRaises(LexerError):
+            Lexer("UNKNOWN").tokenize()
 
-print("\n=== PENGUJIAN 2: KOMENTAR ===")
-print("Komentar berhasil diabaikan.")
 
-
-# Pengujian 3: Keyword tidak dikenal
-source_invalid = "UNKNOWN"
-
-print("\n=== PENGUJIAN 3: KEYWORD TIDAK DIKENAL ===")
-
-try:
-    Lexer(source_invalid).tokenize()
-    raise AssertionError("Seharusnya LexerError terjadi.")
-except LexerError as error:
-    print("Error berhasil dideteksi:")
-    print(error)
-
-print("\nSemua pengujian berhasil!")
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,16 +1,23 @@
 
 import sys
+import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 
 from lexer import Lexer, LexerError
 from parser import Parser, ParserError
 
 
-# Pengujian 1: Program DSL valid
-source = '''POLICY "StrongPassword"
+class TestParser(unittest.TestCase):
 
+    def parse_source(self, source):
+        tokens = Lexer(source).tokenize()
+        return Parser(tokens).parse()
+
+    def test_valid_policy(self):
+        source = '''POLICY "StrongPassword"
 MIN_LENGTH 8
 MAX_LENGTH 20
 REQUIRE UPPERCASE
@@ -19,88 +26,59 @@ REQUIRE DIGIT
 REQUIRE SYMBOL
 FORBID COMMON_PASSWORD
 FORBID REPEATED_CHARACTERS
-
 END
 '''
+        policy = self.parse_source(source)
 
-tokens = Lexer(source).tokenize()
-policy = Parser(tokens).parse()
+        self.assertEqual(policy.name, "StrongPassword")
+        self.assertEqual(policy.min_length, 8)
+        self.assertEqual(policy.max_length, 20)
+        self.assertEqual(
+            policy.requirements,
+            ["UPPERCASE", "LOWERCASE", "DIGIT", "SYMBOL"]
+        )
+        self.assertEqual(
+            policy.forbidden,
+            ["COMMON_PASSWORD", "REPEATED_CHARACTERS"]
+        )
 
-print("=== PENGUJIAN 1: PARSING BERHASIL ===")
-print(policy)
-
-assert policy.name == "StrongPassword"
-assert policy.min_length == 8
-assert policy.max_length == 20
-assert policy.requirements == [
-    "UPPERCASE",
-    "LOWERCASE",
-    "DIGIT",
-    "SYMBOL"
-]
-assert policy.forbidden == [
-    "COMMON_PASSWORD",
-    "REPEATED_CHARACTERS"
-]
-
-print("Pengujian 1 berhasil!")
-
-
-# Pengujian 2: MAX_LENGTH tidak memiliki angka
-invalid_source = '''POLICY "StrongPassword"
+    def test_missing_max_length_number(self):
+        source = '''POLICY "StrongPassword"
 MIN_LENGTH 8
 MAX_LENGTH
 END
 '''
+        with self.assertRaises(ParserError):
+            self.parse_source(source)
 
-print("\n=== PENGUJIAN 2: SINTAKS TIDAK VALID ===")
+    def test_missing_policy(self):
+        with self.assertRaises((LexerError, ParserError)):
+            self.parse_source('MIN_LENGTH 8\nEND\n')
 
-try:
-    tokens = Lexer(invalid_source).tokenize()
-    Parser(tokens).parse()
-    raise AssertionError("Seharusnya ParserError terjadi.")
-except ParserError as error:
-    print("Kesalahan sintaks berhasil dideteksi:")
-    print(error)
+    def test_unknown_rule(self):
+        with self.assertRaises((LexerError, ParserError)):
+            self.parse_source(
+                'POLICY "Test"\nUNKNOWN_RULE 10\nEND\n'
+            )
+
+    def test_invalid_require(self):
+        with self.assertRaises((LexerError, ParserError)):
+            self.parse_source(
+                'POLICY "Test"\nREQUIRE NUMBER\nEND\n'
+            )
+
+    def test_invalid_forbid(self):
+        with self.assertRaises((LexerError, ParserError)):
+            self.parse_source(
+                'POLICY "Test"\nFORBID WEAK_PASSWORD\nEND\n'
+            )
+
+    def test_missing_end(self):
+        with self.assertRaises((LexerError, ParserError)):
+            self.parse_source(
+                'POLICY "Test"\nMIN_LENGTH 8\n'
+            )
 
 
-def test_invalid_syntax(source, description):
-    print(f"\n=== {description} ===")
-
-    try:
-        tokens = Lexer(source).tokenize()
-        Parser(tokens).parse()
-
-        raise AssertionError("Seharusnya error terjadi.")
-
-    except (LexerError, ParserError) as error:
-        print("Berhasil mendeteksi kesalahan:")
-        print(error)
-
-
-test_invalid_syntax(
-    'MIN_LENGTH 8\nEND\n',
-    "PENGUJIAN 3: POLICY TIDAK ADA"
-)
-
-test_invalid_syntax(
-    'POLICY "Test"\nUNKNOWN_RULE 10\nEND\n',
-    "PENGUJIAN 4: ATURAN TIDAK VALID"
-)
-
-test_invalid_syntax(
-    'POLICY "Test"\nREQUIRE NUMBER\nEND\n',
-    "PENGUJIAN 5: REQUIRE TIDAK VALID"
-)
-
-test_invalid_syntax(
-    'POLICY "Test"\nFORBID WEAK_PASSWORD\nEND\n',
-    "PENGUJIAN 6: FORBID TIDAK VALID"
-)
-
-test_invalid_syntax(
-    'POLICY "Test"\nMIN_LENGTH 8\n',
-    "PENGUJIAN 7: END TIDAK ADA"
-)
-
-print("\nSeluruh pengujian Parser berhasil!")
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

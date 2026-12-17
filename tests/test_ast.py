@@ -1,53 +1,48 @@
 
 import sys
+import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 
 from ast_nodes import Policy
 
 
-# Pengujian 1: Membuat objek Policy lengkap
-policy = Policy(
-    name="StrongPassword",
-    min_length=8,
-    max_length=20,
-    requirements=["UPPERCASE", "LOWERCASE", "DIGIT"],
-    forbidden=["COMMON_PASSWORD"]
-)
+class TestPolicyAST(unittest.TestCase):
 
-print("=== PENGUJIAN 1: POLICY LENGKAP ===")
-print(policy)
+    def test_complete_policy(self):
+        policy = Policy(
+            name="StrongPassword",
+            min_length=8,
+            max_length=20,
+            requirements=["UPPERCASE", "LOWERCASE", "DIGIT"],
+            forbidden=["COMMON_PASSWORD"]
+        )
 
-assert policy.name == "StrongPassword"
-assert policy.min_length == 8
-assert policy.max_length == 20
-assert "UPPERCASE" in policy.requirements
-assert "COMMON_PASSWORD" in policy.forbidden
+        self.assertEqual(policy.name, "StrongPassword")
+        self.assertEqual(policy.min_length, 8)
+        self.assertEqual(policy.max_length, 20)
+        self.assertIn("UPPERCASE", policy.requirements)
+        self.assertIn("COMMON_PASSWORD", policy.forbidden)
 
-print("Pengujian 1 berhasil!")
+    def test_empty_policy(self):
+        policy = Policy(name="SimplePolicy")
+
+        self.assertIsNone(policy.min_length)
+        self.assertIsNone(policy.max_length)
+        self.assertEqual(policy.requirements, [])
+        self.assertEqual(policy.forbidden, [])
+
+    def test_list_independence(self):
+        policy1 = Policy(name="PolicyOne")
+        policy2 = Policy(name="PolicyTwo")
+
+        policy1.requirements.append("SYMBOL")
+
+        self.assertIn("SYMBOL", policy1.requirements)
+        self.assertNotIn("SYMBOL", policy2.requirements)
 
 
-# Pengujian 2: Policy tanpa aturan panjang
-policy2 = Policy(name="SimplePolicy")
-
-print("\n=== PENGUJIAN 2: POLICY KOSONG ===")
-print(policy2)
-
-assert policy2.min_length is None
-assert policy2.max_length is None
-assert policy2.requirements == []
-assert policy2.forbidden == []
-
-print("Pengujian 2 berhasil!")
-
-
-# Pengujian 3: Memastikan list setiap objek terpisah
-policy.requirements.append("SYMBOL")
-
-assert "SYMBOL" not in policy2.requirements
-
-print("\n=== PENGUJIAN 3: INDEPENDENSI LIST ===")
-print("List antarobjek tidak saling memengaruhi.")
-
-print("\nSemua pengujian AST berhasil!")
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,25 @@
+
+start: _NL* policy _NL*
+
+policy: "POLICY" STRING _NL (_NL | rule _NL)* "END" _NL?
+
+?rule: "MIN_LENGTH" INT          -> min_length_rule
+     | "MAX_LENGTH" INT          -> max_length_rule
+     | "REQUIRE" CHARACTER_TYPE  -> require_rule
+     | "FORBID" FORBIDDEN_TYPE   -> forbid_rule
+
+CHARACTER_TYPE: "UPPERCASE"
+              | "LOWERCASE"
+              | "DIGIT"
+              | "SYMBOL"
+
+FORBIDDEN_TYPE: "COMMON_PASSWORD"
+              | "REPEATED_CHARACTERS"
+
+STRING: /"[^"\r\n]*"/
+INT: /[0-9]+/
+
+_NL: /\r?\n/
+
+%ignore /[ \t]+/
+%ignore /#[^\r\n]*/
